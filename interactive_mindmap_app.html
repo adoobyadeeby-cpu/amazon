@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amazon Meetings Interactive Mind Maps</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121932;
+      --panel-2: #182246;
+      --text: #e9eefc;
+      --muted: #aab6da;
+      --accent: #7aa2ff;
+      --accent-2: #8ef0c6;
+      --border: #2a3566;
+      --match: #ffdc6e;
+      --chip: #24315f;
+      --shadow: 0 10px 30px rgba(0,0,0,.22);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(180deg, #0a0f1d, #10172d 30%, #0c1224);
+      color: var(--text);
+    }
+    .app {
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      min-height: 100vh;
+    }
+    .header {
+      padding: 20px 24px 10px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      background: rgba(11,16,32,.86);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(10px);
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .sub { color: var(--muted); font-size: 14px; line-height: 1.5; max-width: 1100px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 14px 24px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      background: rgba(12,18,36,.85);
+      position: sticky;
+      top: 76px;
+      z-index: 9;
+      backdrop-filter: blur(10px);
+    }
+    .tabs { display: flex; gap: 8px; }
+    .tab, .btn {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      font-size: 14px;
+    }
+    .tab.active {
+      background: linear-gradient(180deg, #29459a, #1e3274);
+      border-color: #4f74ea;
+    }
+    .search {
+      min-width: 260px;
+      flex: 1;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      outline: none;
+      box-shadow: var(--shadow);
+    }
+    .content {
+      display: grid;
+      grid-template-columns: minmax(420px, 1.5fr) minmax(280px, .9fr);
+      gap: 16px;
+      padding: 16px;
+    }
+    .panel {
+      background: linear-gradient(180deg, rgba(24,34,70,.96), rgba(18,25,50,.96));
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 70vh;
+    }
+    .panel-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .panel-title { font-weight: 700; }
+    .panel-sub { color: var(--muted); font-size: 13px; }
+    .tree-wrap {
+      padding: 12px 12px 24px 6px;
+      overflow: auto;
+      max-height: calc(100vh - 190px);
+    }
+    .tree, .tree ul { list-style: none; margin: 0; padding-left: 22px; }
+    .tree > li { padding-left: 0; }
+    .tree li {
+      position: relative;
+      margin: 4px 0;
+    }
+    .tree li::before {
+      content: "";
+      position: absolute;
+      left: -12px;
+      top: 0;
+      bottom: -10px;
+      width: 1px;
+      background: rgba(143,169,255,.18);
+    }
+    .tree li:last-child::before { bottom: 20px; }
+    .tree .node-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      margin: 4px 0;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      cursor: pointer;
+      user-select: none;
+      transition: .18s ease;
+      line-height: 1.35;
+    }
+    .tree .node-row:hover { background: rgba(122,162,255,.08); border-color: rgba(122,162,255,.18); }
+    .tree .node-row.selected { background: rgba(122,162,255,.16); border-color: rgba(122,162,255,.32); }
+    .toggle {
+      width: 22px;
+      height: 22px;
+      display: inline-grid;
+      place-items: center;
+      border-radius: 7px;
+      background: rgba(255,255,255,.06);
+      color: var(--accent-2);
+      font-weight: 700;
+      flex: 0 0 22px;
+    }
+    .leaf-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--accent-2);
+      opacity: .8;
+      margin: 0 7px;
+      flex: 0 0 8px;
+    }
+    .node-label { font-size: 14px; }
+    .count {
+      font-size: 11px;
+      background: var(--chip);
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.06);
+    }
+    .hidden { display: none; }
+    .details {
+      padding: 16px;
+      overflow: auto;
+      max-height: calc(100vh - 190px);
+    }
+    .details h2 { margin: 0 0 8px; font-size: 20px; }
+    .meta { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    .card {
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 14px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      background: var(--chip);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 999px;
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+    .list { margin: 8px 0 0 18px; padding: 0; }
+    .list li { margin: 6px 0; color: #e7edff; }
+    mark { background: var(--match); color: #1d1500; padding: 0 2px; border-radius: 4px; }
+    .footer-note { color: var(--muted); font-size: 12px; padding: 0 16px 16px; }
+    @media (max-width: 980px) {
+      .content { grid-template-columns: 1fr; }
+      .tree-wrap, .details { max-height: none; }
+      .toolbar { top: 88px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Amazon Meetings Interactive Mind Maps</h1>
+    <div class="sub">
+      Offline, shareable mini web app built from the March 5, March 9, and March 10 meeting transcripts. Use the tabs to switch between a concept/vector map and a participant map. Click any node to expand or collapse branches, search across the full structure, and inspect linked themes, actions, questions, and decisions in the side panel.
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="tabs">
+      <button class="tab active" data-view="concept">Concept / Vector Map</button>
+      <button class="tab" data-view="participants">Participant Map</button>
+    </div>
+    <input id="search" class="search" type="text" placeholder="Search themes, people, actions, decisions, questions..." />
+    <button class="btn" id="expandAll">Expand all</button>
+    <button class="btn" id="collapseAll">Collapse all</button>
+    <button class="btn" id="clearSearch">Clear search</button>
+  </div>
+
+  <div class="content">
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title" id="treeTitle">Concept / Vector Map</div>
+          <div class="panel-sub" id="treeSubtitle">Cross-meeting themes, decisions, questions, and operational vectors</div>
+        </div>
+      </div>
+      <div class="tree-wrap"><div id="treeRoot"></div></div>
+      <div class="footer-note">Tip: searching auto-expands matching branches.</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Node details</div>
+          <div class="panel-sub">Selected branch summary, linked participants, and meeting references</div>
+        </div>
+      </div>
+      <div class="details" id="details"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const conceptData = {
+  id: 'concept-root',
+  label: 'Amazon Meetings: Concept / Vector Map',
+  summary: 'Merged concept map spanning three meetings. Organized around sales performance, inventory and packaging, campaigns, shipping operations, customer feedback, systems/testing, and management decisions.',
+  meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+  tags: ['concepts', 'cross-meeting', 'operations'],
+  children: [
+    {
+      id: 'sales',
+      label: 'Sales Performance & Market Signals',
+      summary: 'Regional sales updates anchor each meeting. The team repeatedly tracks UK, Europe, Canada, global totals, sales declines/increases, and their implications for campaigns and product decisions.',
+      participants: ['Ehsan Ahmed', 'Care Vision', 'Saud Ur Rahman', 'Rizwan Ahmad'],
+      meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+      children: [
+        {
+          id: 'sales-metrics',
+          label: 'Regional metrics and trend reading',
+          summary: 'Ehsan regularly reports global, UK, Europe, and Canada figures. The team uses these numbers as a daily control panel for action-taking.',
+          decisions: ['Use daily regional sales reporting to trigger follow-ups and adjustments.'],
+          questions: ['What explains Europe declines?', 'What explains Canada drops?', 'Which trend is temporary vs structural?'],
+          children: [
+            { id: 'sales-uk', label: 'UK: growth on Mar 5, decline on Mar 10', summary: 'UK sales were up on March 5, but down on March 10, showing volatility rather than a stable trajectory.', meetings: ['2026-03-05', '2026-03-10'] },
+            { id: 'sales-eu', label: 'Europe: repeated focus on decline causes', summary: 'Europe is one of the most closely watched regions; Care Vision explicitly asks for root-cause explanation and context.', participants: ['Care Vision', 'Ehsan Ahmed'], meetings: ['2026-03-05', '2026-03-10'] },
+            { id: 'sales-ca', label: 'Canada: trend uncertainty and deeper investigation needed', summary: 'Canada repeatedly appears as a weak spot. The team notes missing clarity in price-change data and asks for trend diagnosis.', participants: ['Care Vision', 'Ehsan Ahmed', 'Saud Ur Rahman'], meetings: ['2026-03-05', '2026-03-10'] }
+          ]
+        },
+        {
+          id: 'sales-reaction',
+          label: 'Response loop from sales signals to action',
+          summary: 'Sales data is not discussed in isolation. It drives campaign changes, listing experiments, market checks, case openings, and growth planning.',
+          actions: ['Investigate Tier-1/Tier-2 drops', 'Open cases if ranking issues persist', 'Test listing changes', 'Adjust campaigns and deals'],
+          participants: ['Care Vision', 'Saud Ur Rahman', 'Rizwan Ahmad', 'Mohsin Shah', 'Noor N'],
+          meetings: ['2026-03-05', '2026-03-09', '2026-03-10']
+        }
+      ]
+    },
+    {
+      id: 'inventory',
+      label: 'Inventory, Stock Routing & Packaging',
+      summary: 'This is the strongest recurring operational vector. The team debates what stock belongs on Amazon, what should be routed to website or other channels, and what packaging reduces cost without damaging perceived quality.',
+      participants: ['Mohsin Shah', 'Zainsami Sami', 'Rizwan Ahmad', 'Care Vision', 'Noor N', 'Zainab'],
+      meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+      children: [
+        {
+          id: 'old-stock',
+          label: 'Old stock and non-Amazon routing',
+          summary: 'The March 5 meeting makes a major stock-routing decision: old or mixed-logo stock should not be sold on Amazon because of negative reviews and stock-mixing risk.',
+          decisions: [
+            'Do not sell old/mixed-logo stock on Amazon.',
+            'Sell such stock through the website and other channels instead.'
+          ],
+          participants: ['Mohsin Shah', 'Zainsami Sami', 'Care Vision'],
+          meetings: ['2026-03-05'],
+          children: [
+            { id: 'old-stock-volume', label: 'Approx. 7,800 units discussed', summary: 'The team estimates a substantial quantity of affected stock, large enough to justify separate channel treatment.', meetings: ['2026-03-05'] },
+            { id: 'old-stock-rationale', label: 'Reason: avoid negative reviews and stock mixing', summary: 'Selling this stock on Amazon risks customer confusion and review damage because packaging and visuals differ from current norms.', meetings: ['2026-03-05'] }
+          ]
+        },
+        {
+          id: 'packaging-cost',
+          label: 'Packaging cost, competitiveness, and perceived quality',
+          summary: 'Across March 9 and March 10, packaging is treated as both a cost-control issue and a brand-perception issue.',
+          participants: ['Rizwan Ahmad', 'Care Vision', 'Mohsin Shah', 'Abdul Qayyum'],
+          meetings: ['2026-03-09', '2026-03-10'],
+          children: [
+            { id: 'vacuum', label: 'Vacuum packaging as a cost-saving path', summary: 'Vacuum packaging is explored as a way to lower packaging costs and possibly improve shipping efficiency.', meetings: ['2026-03-10'] },
+            { id: 'cardboard', label: 'Cardboard removal debated but seen as too cheap-looking', summary: 'Removing cardboard for some products is considered, but Care Vision argues it creates a visibly cheap presentation.', meetings: ['2026-03-10'] },
+            { id: 'alt-pkg', label: 'Need for region-sensitive or product-sensitive packaging choices', summary: 'The team notes that one packaging model may not fit all markets or product sizes, especially UK/Europe/Canada and multi-pack socks.', meetings: ['2026-03-10'] }
+          ]
+        },
+        {
+          id: 'meshback',
+          label: 'Back mesh listing experiment',
+          summary: 'The March 10 meeting centers on whether back mesh should remain visible in listings. The team frames it as a controlled experiment rather than a permanent decision.',
+          decisions: ['Run a 7–10 day experiment removing back mesh from a selected SKU/listing.'],
+          questions: ['Does removing visible mesh reduce conversion loss?', 'Does listing presentation matter more than included product extras?'],
+          participants: ['Care Vision', 'Ehsan Ahmed', 'Rizwan Ahmad', 'Mohsin Shah', 'Noor N', 'Zainsami Sami'],
+          meetings: ['2026-03-10'],
+          children: [
+            { id: 'mesh-problem', label: 'Problem framing: appearance, cost, and differentiation', summary: 'Back mesh is discussed as a factor affecting listing presentation, cost structure, and product differentiation.', meetings: ['2026-03-10'] },
+            { id: 'mesh-test-sku', label: 'Chosen test path: Comp Triple Zero One', summary: 'The team settles on testing the change on one SKU/series to reduce complexity and get signal quickly.', meetings: ['2026-03-10'] },
+            { id: 'mesh-logic', label: 'Primary KPI: listing sales behavior, not review commentary', summary: 'The group explicitly prioritizes conversion/sales impact over secondary review concerns during the experiment.', meetings: ['2026-03-10'] }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'campaigns',
+      label: 'Campaigns, Deals & Market Monitoring',
+      summary: 'Campaign work is a constant backbone task: checking tools, updating deals, monitoring competitors, and applying regional adjustments.',
+      participants: ['Mohsin Shah', 'Noor N', 'Saud Ur Rahman', 'Hafiz Muhammad Idrees', 'Rizwan Ahmad'],
+      meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+      children: [
+        { id: 'campaign-daily', label: 'Daily campaign checks', summary: 'Campaign review appears as a standing responsibility for multiple people, especially Mohsin and Noor.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'deals', label: 'Deals, vouchers, and spring adjustments', summary: 'The team discusses advertising deals, vouchers, spring deals, and related campaign adjustments.', participants: ['Noor N', 'Saud Ur Rahman'], meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'competitive', label: 'Competitive analysis as decision input', summary: 'Competitor pricing, layouts, and product presentations are used to evaluate packaging and listing choices.', participants: ['Mohsin Shah', 'Rizwan Ahmad', 'Noor N'], meetings: ['2026-03-09', '2026-03-10'] }
+      ]
+    },
+    {
+      id: 'ops',
+      label: 'Orders, Shipping & Fulfillment Operations',
+      summary: 'Operational execution threads include dispatch, labels, shipments, invoices, warehouse issues, and low-friction order fulfillment.',
+      participants: ['Ehsan Ahmed', 'Abdul Qayyum', 'Rizwan Ahmad', 'Mohsin Shah', 'Shahzaib Sarfraz'],
+      meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+      children: [
+        { id: 'dispatch', label: 'Amazon order dispatch and daily handling', summary: 'Ehsan repeatedly owns dispatch, customer messages, and rapid review-customer approach work.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'labels', label: 'Label creation and label discipline', summary: 'Shipping labels, laptop labels, and label organization/cleanup all appear as operational hygiene tasks.', participants: ['Ehsan Ahmed', 'Shahzaib Sarfraz'], meetings: ['2026-03-05', '2026-03-09', '2026-03-10'] },
+        { id: 'shipment-issue', label: 'Wrong shipment / forwarder coordination', summary: 'On March 9, a wrong-warehouse delivery becomes a concrete escalation point requiring investigation and forwarder follow-up.', participants: ['Rizwan Ahmad'], meetings: ['2026-03-09'] },
+        { id: 'boxing', label: 'Reduce extra boxing where possible', summary: 'The team looks for ways to ship some orders with less boxing and lower labeling cost, especially for Shopify or non-Amazon flows.', participants: ['Abdul Qayyum', 'Ehsan Ahmed'], meetings: ['2026-03-09'] }
+      ]
+    },
+    {
+      id: 'feedback',
+      label: 'Customer Feedback, Reviews & Video Inputs',
+      summary: 'The meetings treat customer feedback as both a product-improvement system and a customer-retention tool.',
+      participants: ['Ehsan Ahmed', 'Asif Mohkaab official', 'Ayesha Muqaddes', 'Noor N', 'Care Vision'],
+      meetings: ['2026-03-05', '2026-03-10'],
+      children: [
+        { id: 'review-approach', label: 'Approach review customers earlier', summary: 'Ehsan emphasizes early approach to review-related customers instead of waiting until interest fades.', meetings: ['2026-03-05'] },
+        { id: 'feedback-system', label: 'Feedback points, editable rows, and structured collection', summary: 'Asif discusses feedback collection logic, editable structures, and a more formalized system for capturing product input.', meetings: ['2026-03-05'] },
+        { id: 'video', label: 'Video feedback and tutorial/video circulation', summary: 'Video artifacts are used for internal understanding, product communication, and tutorial purposes.', participants: ['Ayesha Muqaddes', 'Asif Mohkaab official', 'Ehsan Ahmed', 'Noor N'], meetings: ['2026-03-05', '2026-03-10'] }
+      ]
+    },
+    {
+      id: 'systems',
+      label: 'Systems, Testing & Reporting',
+      summary: 'Several threads relate to tools, software testing, dashboards, report review, return analytics, and Shopify search optimization.',
+      participants: ['Zainab', 'Hafiz Muhammad Idrees', 'Asif Mohkaab official', 'Shahzaib Sarfraz'],
+      meetings: ['2026-03-09', '2026-03-10'],
+      children: [
+        { id: 'shopify', label: 'Shopify / search page optimization', summary: 'Idrees works on search-page responsiveness, video section completion, and Shopify optimization tasks.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'testing', label: 'Testing workflows and laptop allocation', summary: 'Testing is discussed both as a process and as a resource-management issue, including laptop labeling and assignment.', participants: ['Shahzaib Sarfraz', 'Zainab', 'Ehsan Ahmed'], meetings: ['2026-03-09', '2026-03-10'] },
+        { id: 'returns', label: 'Return dashboard / analytics review', summary: 'Zainab focuses on return dashboard review, questions, and coordination around testing and feedback.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'profitability', label: 'Profitability reporting and product cost changes', summary: 'Asif references product cost changes, tutorial modules, and profitability reporting work as linked tasks.', meetings: ['2026-03-10'] }
+      ]
+    },
+    {
+      id: 'management',
+      label: 'Management Style, Coordination & Decision Mechanics',
+      summary: 'Care Vision drives most decision framing: asks for causes, assigns ownership, pushes follow-ups, and prefers experiments over assumptions.',
+      participants: ['Care Vision', 'Sana Ahmad', 'Mohsin Shah', 'Zainsami Sami', 'Ayesha Muqaddes'],
+      meetings: ['2026-03-05', '2026-03-10'],
+      children: [
+        { id: 'followup', label: 'Follow-up discipline', summary: 'Repeated emphasis on acknowledging emails, sending follow-ups, accepting requests, and closing loops.', meetings: ['2026-03-05', '2026-03-09'] },
+        { id: 'decision-style', label: 'Experiment-first decision style', summary: 'Rather than making irreversible calls too early, the team uses short trials and then reads outcomes.', meetings: ['2026-03-10'] },
+        { id: 'independent-thinking', label: 'Encouragement to think independently', summary: 'Care Vision explicitly tells participants not to let others over-influence their thinking and to use their own judgment.', meetings: ['2026-03-05'] }
+      ]
+    }
+  ]
+};
+
+const participantData = {
+  id: 'participants-root',
+  label: 'Amazon Meetings: Participant Map',
+  summary: 'Interactive participant map showing who contributed what, which themes they touched, and which decisions or tasks they were connected to.',
+  meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+  tags: ['participants', 'roles', 'ownership'],
+  children: [
+    {
+      id: 'care-vision',
+      label: 'Care Vision',
+      summary: 'Primary facilitator/manager. Asks for cause analysis, directs follow-ups, arbitrates decisions, and turns discussion into assigned action.',
+      themes: ['Sales trends', 'Packaging strategy', 'Listing experiments', 'Email follow-up discipline', 'Independent thinking'],
+      decisions: ['Push 7–10 day back mesh experiment', 'Keep old stock off Amazon', 'Require stronger follow-up discipline'],
+      meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+      children: [
+        { id: 'cv-sales', label: 'Requests explanation of Europe/Canada drops', summary: 'Care Vision repeatedly asks why sales dropped and who will investigate.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'cv-pack', label: 'Steers packaging/cost-quality debate', summary: 'Weighs cost savings against cheap appearance and competitive positioning.', meetings: ['2026-03-10'] },
+        { id: 'cv-coord', label: 'Enforces coordination habits', summary: 'Requests acknowledgments, follow-up emails, request acceptance, and cross-team clarity.', meetings: ['2026-03-05', '2026-03-09'] }
+      ]
+    },
+    {
+      id: 'ehsan',
+      label: 'Ehsan Ahmed',
+      summary: 'Core operational reporter. Owns daily sales reporting, dispatch, labels, customer message handling, and review/customer follow-up.',
+      themes: ['Sales reporting', 'Dispatch', 'Shipping labels', 'Review outreach', 'Video/testing'],
+      meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+      children: [
+        { id: 'ehsan-sales', label: 'Reports global and regional sales', summary: 'Provides the quantitative opening for the team’s daily discussion.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'ehsan-ops', label: 'Handles dispatch, labels, customer messages', summary: 'Acts as a bridge between sales monitoring and execution work.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'ehsan-feedback', label: 'Pushes early contact with review customers', summary: 'Frames timeliness as important because customers lose interest if approached late.', meetings: ['2026-03-05'] }
+      ]
+    },
+    {
+      id: 'mohsin',
+      label: 'Mohsin Shah',
+      summary: 'Campaign and stock-routing operator. Handles campaign updates, case follow-up, competitor/process discussions, and stock-channel decisions.',
+      themes: ['Campaign updates', 'Insurance/case emails', 'Old stock routing', 'Packaging/listing implementation'],
+      meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+      children: [
+        { id: 'mohsin-campaign', label: 'Campaigns and tool updates', summary: 'Checks campaign status, updates tools, and manages follow-up cases/emails.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'mohsin-stock', label: 'Defines what old stock should not go to Amazon', summary: 'Explains the channel-routing logic and the rationale tied to review risk.', meetings: ['2026-03-05'] },
+        { id: 'mohsin-implementation', label: 'Flags implementation complexity', summary: 'Highlights variation complexity and the time cost of image/listing updates during experiments.', meetings: ['2026-03-10'] }
+      ]
+    },
+    {
+      id: 'noor',
+      label: 'Noor N',
+      summary: 'Campaign and analytical operations contributor. Handles campaigns, factory-order matters, deals/vouchers, file imports, and competitive checks.',
+      themes: ['Campaigns', 'Deals/vouchers', 'Factory order amendments', 'Competitive analysis'],
+      meetings: ['2026-03-05', '2026-03-10'],
+      children: [
+        { id: 'noor-campaign', label: 'Runs campaign and deal checks', summary: 'Treats campaign review as first priority and also tracks vouchers/deals.', meetings: ['2026-03-05'] },
+        { id: 'noor-competition', label: 'Checks low-price competitor landscape', summary: 'Reviews new brands and low-price positions to inform product strategy.', meetings: ['2026-03-10'] },
+        { id: 'noor-mesh', label: 'Raises review-side concern in mesh experiment', summary: 'Notes that customers may still react when the product arrives with mesh even if the listing hides it.', meetings: ['2026-03-10'] }
+      ]
+    },
+    {
+      id: 'rizwan',
+      label: 'Rizwan Ahmad',
+      summary: 'Packaging and shipment problem-solver. Works on packaging tests, wrong-shipment investigation, ranking/case questions, and competitor-informed packaging ideas.',
+      themes: ['Packaging tests', 'Customer return analytics', 'Wrong shipment case', 'Ranking/case openings', 'Competitive packaging'],
+      meetings: ['2026-03-05', '2026-03-09', '2026-03-10'],
+      children: [
+        { id: 'rizwan-test', label: 'Tests packaging variants', summary: 'Investigates packaging changes before finalization and emphasizes verification.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'rizwan-shipment', label: 'Investigates shipment/forwarder problems', summary: 'Takes point on wrong delivery/warehouse issues and resolution path.', meetings: ['2026-03-09'] },
+        { id: 'rizwan-packaging-strategy', label: 'Questions vacuum/box options by market', summary: 'Pushes on whether other packaging models are viable for UK/Europe and certain product lines.', meetings: ['2026-03-10'] }
+      ]
+    },
+    {
+      id: 'saud',
+      label: 'Saud Ur Rahman',
+      summary: 'Growth and campaign-adjustment owner. Focuses on future growth, sales-drop causes, country expansion logic, and seasonal campaign adjustments.',
+      themes: ['Future growth', 'Tier-1/Tier-2 drop analysis', 'Spring deals', 'Country-level expansion'],
+      meetings: ['2026-03-05', '2026-03-10'],
+      children: [
+        { id: 'saud-growth', label: 'Works on future growth planning', summary: 'Explores new countries/markets and strategic growth paths.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'saud-drops', label: 'Assigned to explain sales drops', summary: 'Specifically connected to diagnosing Tier-1, Tier-2, and Canada drop causes.', meetings: ['2026-03-05'] }
+      ]
+    },
+    {
+      id: 'asif',
+      label: 'Asif Mohkaab official',
+      summary: 'Feedback-system and costing/reporting contributor. Works on feedback structure, product cost changes, tutorial videos, and profitability-linked outputs.',
+      themes: ['Feedback system', 'Editable feedback points', 'Cost changes', 'Tutorial videos', 'Profitability reporting'],
+      meetings: ['2026-03-05', '2026-03-10'],
+      children: [
+        { id: 'asif-feedback', label: 'Structures feedback capture', summary: 'Discusses editable rows, feedback points, and more systematic collection.', meetings: ['2026-03-05'] },
+        { id: 'asif-profit', label: 'Handles cost changes and profitability work', summary: 'Links product cost changes with reporting and tutorial-module output.', meetings: ['2026-03-10'] }
+      ]
+    },
+    {
+      id: 'zainsami',
+      label: 'Zainsami Sami',
+      summary: 'Inventory-detail contributor. Provides granular stock/pattern/logo context and clarifies what stock exists physically and how it differs.',
+      themes: ['Old stock details', 'Logo/series differences', 'Stock quantities', 'Experiment clarification'],
+      meetings: ['2026-03-05', '2026-03-10'],
+      children: [
+        { id: 'zainsami-stock', label: 'Explains stock variants and quantities', summary: 'Helps the team distinguish which stock has picture/logo differences and how much exists.', meetings: ['2026-03-05'] },
+        { id: 'zainsami-mesh', label: 'Seeks clarity on mesh-removal meaning', summary: 'Clarifies what “removing” means in the context of listing vs product offering.', meetings: ['2026-03-10'] }
+      ]
+    },
+    {
+      id: 'sana',
+      label: 'Sana Ahmad',
+      summary: 'Coordination and communication contributor. Surfaces attendance/availability info and helps manage request-acceptance and communication flow.',
+      themes: ['Requests and messaging', 'Attendance status', 'Coordination'],
+      meetings: ['2026-03-05', '2026-03-10'],
+      children: [
+        { id: 'sana-requests', label: 'Pushes social/request acceptance coordination', summary: 'Raises communication frictions when messages or friend requests are not accepted.', meetings: ['2026-03-05'] }
+      ]
+    },
+    {
+      id: 'ayesha',
+      label: 'Ayesha Muqaddes',
+      summary: 'Connected mainly to feedback/video circulation and request coordination.',
+      themes: ['Video feedback', 'Request coordination'],
+      meetings: ['2026-03-05'],
+      children: [
+        { id: 'ayesha-video', label: 'Receives/helps with video feedback flow', summary: 'Appears in the discussion around feedback and video sharing.', meetings: ['2026-03-05'] }
+      ]
+    },
+    {
+      id: 'zainab',
+      label: 'Zainab',
+      summary: 'Reporting/testing coordinator. Works on inventory understanding, stock reports, return dashboards, and team coordination around testing/feedback.',
+      themes: ['Inventory understanding', 'Stock/China updates', 'Return dashboard', 'Testing coordination'],
+      meetings: ['2026-03-05', '2026-03-10'],
+      children: [
+        { id: 'zainab-inventory', label: 'Builds inventory/system understanding', summary: 'Focuses on how stock is sent, reset, and reported.', meetings: ['2026-03-05'] },
+        { id: 'zainab-returns', label: 'Reviews return dashboard and testing/feedback flow', summary: 'Acts as a node between reporting, testing process, and internal coordination.', meetings: ['2026-03-10'] }
+      ]
+    },
+    {
+      id: 'idrees',
+      label: 'Hafiz Muhammad Idrees',
+      summary: 'Search/Shopify optimization contributor, also tied to campaigns and laptop/testing coordination.',
+      themes: ['Search page', 'Shopify optimization', 'Campaign optimization', 'Laptop/testing coordination'],
+      meetings: ['2026-03-05', '2026-03-10'],
+      children: [
+        { id: 'idrees-search', label: 'Owns search page and responsiveness work', summary: 'Improves Shopify/search page behavior and remaining sections.', meetings: ['2026-03-05', '2026-03-10'] },
+        { id: 'idrees-campaign', label: 'Supports campaign optimization', summary: 'Works on campaign optimization alongside technical page tasks.', meetings: ['2026-03-10'] }
+      ]
+    },
+    {
+      id: 'abdul',
+      label: 'Abdul Qayyum',
+      summary: 'Shipment builder and fulfillment operator. Handles shipment creation, invoice/dispatch support, and practical packaging execution.',
+      themes: ['Shipment creation', 'Boxes', 'Daily logistics'],
+      meetings: ['2026-03-09', '2026-03-10'],
+      children: [
+        { id: 'abdul-ship', label: 'Runs shipment creation and box tasks', summary: 'Supports practical shipment execution and related logistics work.', meetings: ['2026-03-09', '2026-03-10'] }
+      ]
+    },
+    {
+      id: 'tayyab',
+      label: 'M Tayyab',
+      summary: 'Handles profile/creative updates and packaging-adjacent work depending on meeting context.',
+      themes: ['Social profile updates', 'Canada size chart work', 'Packaging-related execution'],
+      meetings: ['2026-03-09', '2026-03-10'],
+      children: [
+        { id: 'tayyab-social', label: 'Updates LinkedIn / Facebook DP', summary: 'Owns external profile-update tasks in the March 9 meeting.', meetings: ['2026-03-09'] },
+        { id: 'tayyab-size', label: 'Works on Canada size chart and packaging follow-through', summary: 'Appears in the March 10 meeting with country-specific support work.', meetings: ['2026-03-10'] }
+      ]
+    },
+    {
+      id: 'shahzaib',
+      label: 'Shahzaib Sarfraz',
+      summary: 'Appears in the March 10 meeting around testing resources and laptop labeling. Also assigned laptop labeling in the meeting summary.',
+      themes: ['Laptop labeling', 'Testing resource coordination'],
+      meetings: ['2026-03-10'],
+      children: [
+        { id: 'shahzaib-labels', label: 'Coordinates laptop testing and labels', summary: 'Clarifies which laptops are with whom and the need for consistent labels.', meetings: ['2026-03-10'] }
+      ]
+    }
+  ]
+};
+
+let currentView = 'concept';
+let selectedId = null;
+let searchTerm = '';
+const openState = new Map();
+
+function initializeState(node, depth = 0) {
+  if (!openState.has(node.id)) openState.set(node.id, depth < 2);
+  (node.children || []).forEach(child => initializeState(child, depth + 1));
+}
+initializeState(conceptData);
+initializeState(participantData);
+
+function getCurrentData() {
+  return currentView === 'concept' ? conceptData : participantData;
+}
+
+function countDescendants(node) {
+  if (!node.children || !node.children.length) return 0;
+  return node.children.length + node.children.reduce((sum, c) => sum + countDescendants(c), 0);
+}
+
+function escapeHtml(str='') {
+  return str.replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+function highlight(text='') {
+  if (!searchTerm.trim()) return escapeHtml(text);
+  const safe = escapeHtml(text);
+  const re = new RegExp(`(${searchTerm.replace(/[.*+?^${}()|[\\]\\]/g, '\\\\$&')})`, 'ig');
+  return safe.replace(re, '<mark>$1</mark>');
+}
+
+function nodeTextBlob(node) {
+  return [
+    node.label,
+    node.summary,
+    ...(node.themes || []),
+    ...(node.tags || []),
+    ...(node.questions || []),
+    ...(node.decisions || []),
+    ...(node.actions || []),
+    ...(node.participants || []),
+    ...(node.meetings || [])
+  ].join(' ').toLowerCase();
+}
+
+function hasMatch(node) {
+  if (!searchTerm.trim()) return false;
+  const term = searchTerm.toLowerCase();
+  if (nodeTextBlob(node).includes(term)) return true;
+  return (node.children || []).some(hasMatch);
+}
+
+function renderTreeNode(node) {
+  const children = node.children || [];
+  const hasChildren = children.length > 0;
+  const isOpen = openState.get(node.id);
+  const matched = hasMatch(node);
+  if (searchTerm.trim() && !matched) return '';
+  if (searchTerm.trim() && matched) openState.set(node.id, true);
+  const selected = selectedId === node.id ? 'selected' : '';
+  return `
+    <li>
+      <div class="node-row ${selected}" data-node-id="${node.id}">
+        ${hasChildren ? `<span class="toggle" data-toggle-id="${node.id}">${isOpen ? '−' : '+'}</span>` : `<span class="leaf-dot"></span>`}
+        <span class="node-label">${highlight(node.label)}</span>
+        ${hasChildren ? `<span class="count">${countDescendants(node)} nodes</span>` : ''}
+      </div>
+      ${hasChildren && isOpen ? `<ul>${children.map(renderTreeNode).join('')}</ul>` : ''}
+    </li>
+  `;
+}
+
+function findNode(node, id) {
+  if (node.id === id) return node;
+  for (const child of (node.children || [])) {
+    const found = findNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function renderDetails(node) {
+  const details = document.getElementById('details');
+  if (!node) {
+    details.innerHTML = `<div class="meta">Select a node to inspect it.</div>`;
+    return;
+  }
+  const listBlock = (title, arr) => arr && arr.length ? `
+    <div class="card">
+      <h3>${title}</h3>
+      <ul class="list">${arr.map(item => `<li>${highlight(item)}</li>`).join('')}</ul>
+    </div>
+  ` : '';
+  const chipBlock = (title, arr) => arr && arr.length ? `
+    <div class="card">
+      <h3>${title}</h3>
+      <div class="chips">${arr.map(item => `<span class="chip">${highlight(item)}</span>`).join('')}</div>
+    </div>
+  ` : '';
+  details.innerHTML = `
+    <h2>${highlight(node.label)}</h2>
+    <div class="meta">${(node.meetings || []).map(m => `Meeting: ${m}`).join(' • ') || 'No meeting metadata'}</div>
+    <div class="card">
+      <h3>Summary</h3>
+      <div>${highlight(node.summary || 'No summary for this node.')}</div>
+    </div>
+    ${chipBlock('Participants', node.participants || node.themes)}
+    ${chipBlock('Tags / Themes', node.tags || node.themes)}
+    ${chipBlock('Meetings', node.meetings)}
+    ${listBlock('Decisions', node.decisions)}
+    ${listBlock('Questions', node.questions)}
+    ${listBlock('Actions', node.actions)}
+    ${node.children && node.children.length ? `<div class="card"><h3>Immediate sub-branches</h3><div class="chips">${node.children.map(c => `<span class="chip">${highlight(c.label)}</span>`).join('')}</div></div>` : ''}
+  `;
+}
+
+function render() {
+  const data = getCurrentData();
+  document.getElementById('treeTitle').textContent = currentView === 'concept' ? 'Concept / Vector Map' : 'Participant Map';
+  document.getElementById('treeSubtitle').textContent = currentView === 'concept'
+    ? 'Cross-meeting themes, decisions, questions, and operational vectors'
+    : 'People, roles, contributions, and linked responsibilities';
+
+  const root = document.getElementById('treeRoot');
+  root.innerHTML = `<ul class="tree">${renderTreeNode(data)}</ul>`;
+  const selectedNode = findNode(data, selectedId) || data;
+  if (!selectedId) selectedId = data.id;
+  renderDetails(findNode(data, selectedId) || data);
+
+  document.querySelectorAll('.node-row').forEach(el => {
+    el.addEventListener('click', (e) => {
+      const id = el.getAttribute('data-node-id');
+      if (e.target && e.target.getAttribute('data-toggle-id')) {
+        openState.set(id, !openState.get(id));
+      }
+      selectedId = id;
+      render();
+    });
+  });
+}
+
+function setAll(node, value) {
+  openState.set(node.id, value);
+  (node.children || []).forEach(child => setAll(child, value));
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentView = btn.getAttribute('data-view');
+    selectedId = getCurrentData().id;
+    render();
+  });
+});
+
+document.getElementById('search').addEventListener('input', (e) => {
+  searchTerm = e.target.value.trim();
+  render();
+});
+
+document.getElementById('expandAll').addEventListener('click', () => {
+  setAll(getCurrentData(), true);
+  render();
+});
+
+document.getElementById('collapseAll').addEventListener('click', () => {
+  setAll(getCurrentData(), false);
+  openState.set(getCurrentData().id, true);
+  render();
+});
+
+document.getElementById('clearSearch').addEventListener('click', () => {
+  searchTerm = '';
+  document.getElementById('search').value = '';
+  render();
+});
+
+selectedId = conceptData.id;
+render();
+</script>
+</body>
+</html>
